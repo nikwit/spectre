@@ -50,80 +50,13 @@ enum class ConstraintPreservingBjorhusType {
 ConstraintPreservingBjorhusType
 convert_constraint_preserving_bjorhus_type_from_yaml(
     const Options::Option& options);
-}  // namespace gh::BoundaryConditions::detail
 
-namespace gh::BoundaryConditions {
-/*!
- * \brief Sets constraint preserving boundary conditions using the Bjorhus
- * method.
- *
- * \details Boundary conditions for the generalized harmonic evolution system
- * can be divided in to three parts, constraint-preserving, physical and gauge
- * boundary conditions.
- *
- * The generalized harmonic (GH) evolution system is a first-order reduction of
- * Einstein equations brought about by the imposition of GH gauge. This
- * introduces constraints on the free (evolved) variables in addition to the
- * standard Hamiltonian and momentum constraints. The constraint-preserving
- * portion of the boundary conditions is designed to prevent the influx of
- * constraint violations from external faces of the evolution domain, by damping
- * them away on a controlled and short time-scale. These conditions are imposed
- * as corrections to the characteristic projections of the right-hand-sides of
- * the GH evolution equations (i.e. using Bjorhus' method \cite Bjorhus1995),
- * as written down in Eq. (63) - (65) of \cite Lindblom2005qh . In addition to
- * these equations, the fourth projection is simply frozen in the unlikely case
- * its coordinate speed becomes negative, i.e. \f$d_t u^{\hat{1}+}{}_{ab}=0\f$
- * (in the notation of \cite Lindblom2005qh). The gauge degrees
- * of freedom are controlled by imposing a Sommerfeld-type condition (\f$L=0\f$
- * member of the hierarchy derived in \cite BaylissTurkel) that allow gauge
- * perturbations to pass through the boundary without strong reflections. These
- * assume a spherical outer boundary, and can be written down as in Eq. (25) of
- * \cite Rinne2007ui . Finally, the physical boundary conditions control the
- * influx of inward propagating gravitational-wave solutions from the external
- * boundaries. These are derived by considering the evolution system of the Weyl
- * curvature tensor, and controlling the inward propagating characteristics of
- * the system that are proportional to the Newman-Penrose curvature spinor
- * components \f$\Psi_4\f$ and \f$\Psi_0\f$. Here we use Eq. (68) of
- * \cite Lindblom2005qh to disallow any incoming waves. It is to be noted that
- * all the above conditions are also imposed on characteristic modes with speeds
- * exactly zero.
- *
- * An optional injected incoming-wave contribution can be specified through
- * `IncomingWaveProfile`. The injected strain-rate tensor is
- * \f[
- *   \dot{h}_{ab} = \dot{f}(t)
- *   \left(\hat{x}_a \hat{x}_b + \hat{y}_a \hat{y}_b - 2 \hat{z}_a
- * \hat{z}_b\right),
- * \f]
- * where the configured profile is interpreted directly as \f$\dot{f}(t)\f$ and
- * \f$\hat{x}_a\f$, \f$\hat{y}_a\f$ and \f$\hat{z}_a\f$ are the components of
- * the coordinate basis vectors. This formula is taken from
- * \cite Lindblom2005qh.  It should be considered an approximate perturbation
- * rather than an exact gravitational wave which would have to be constructed at
- * null-infinity. Note that the profile of the injected wave is specified at the
- * outer boundary and its amplitude should be adjusted according to the usual
- * 1/r scaling.
- *
- * This class provides two choices of combinations of the above corrections:
- *  - `ConstraintPreserving` : this imposes the constraint-preserving and
- * gauge-controlling corrections;
- *  - `ConstraintPreservingPhysical` : this additionally restricts the influx of
- * any physical gravitational waves from the outer boundary, in addition to
- * preventing the influx of constraint violations and gauge perturbations.
- *
- * We refer to `Bjorhus::constraint_preserving_corrections_dt_v_psi()`,
- * `Bjorhus::constraint_preserving_corrections_dt_v_zero()`,
- * `Bjorhus::constraint_preserving_gauge_corrections_dt_v_minus()`, and
- * `Bjorhus::constraint_preserving_gauge_physical_corrections_dt_v_minus()`
- * for the further details on implementation.
- *
- * \note These boundary conditions assume a spherical outer boundary.
- */
+/// Shared constraint and physical corrections for the GH outer boundary.
 template <size_t Dim>
-class ConstraintPreservingBjorhus final : public BoundaryCondition<Dim> {
+class BjorhusBase : public BoundaryCondition<Dim> {
  public:
   struct TypeOptionTag {
-    using type = detail::ConstraintPreservingBjorhusType;
+    using type = ConstraintPreservingBjorhusType;
     static std::string name() { return "Type"; }
     static constexpr Options::String help{
         "Whether to impose ConstraintPreserving, with or without physical "
@@ -147,38 +80,22 @@ class ConstraintPreservingBjorhus final : public BoundaryCondition<Dim> {
       TypeOptionTag,
       tmpl::conditional_t<Dim == 3, tmpl::list<IncomingWaveProfileOptionTag>,
                           tmpl::list<>>>>;
-  static constexpr Options::String help{
-      "ConstraintPreservingBjorhus boundary conditions setting the value of the"
-      "time derivatives of the spacetime metric, Phi and Pi to expressions that"
-      "prevent the influx of constraint violations and reflections."};
-  static std::string name() { return "ConstraintPreservingBjorhus"; }
 
-  explicit ConstraintPreservingBjorhus(
-      detail::ConstraintPreservingBjorhusType type,
+  explicit BjorhusBase(
+      ConstraintPreservingBjorhusType type,
       std::optional<std::unique_ptr<::MathFunction<1, Frame::Inertial>>>
           incoming_wave_profile = std::nullopt);
 
-  ConstraintPreservingBjorhus() = default;
+  BjorhusBase() = default;
   /// \cond
-  ConstraintPreservingBjorhus(ConstraintPreservingBjorhus&&) = default;
-  ConstraintPreservingBjorhus& operator=(ConstraintPreservingBjorhus&&) =
-      default;
-  ConstraintPreservingBjorhus(const ConstraintPreservingBjorhus&);
-  ConstraintPreservingBjorhus& operator=(const ConstraintPreservingBjorhus&);
+  BjorhusBase(BjorhusBase&&) = default;
+  BjorhusBase& operator=(BjorhusBase&&) = default;
+  BjorhusBase(const BjorhusBase&);
+  BjorhusBase& operator=(const BjorhusBase&);
   /// \endcond
-  ~ConstraintPreservingBjorhus() override = default;
+  ~BjorhusBase() override = default;
 
-  explicit ConstraintPreservingBjorhus(CkMigrateMessage* msg);
-
-  WRAPPED_PUPable_decl_base_template(
-      domain::BoundaryConditions::BoundaryCondition,
-      ConstraintPreservingBjorhus);
-
-  auto get_clone() const -> std::unique_ptr<
-      domain::BoundaryConditions::BoundaryCondition> override;
-
-  static constexpr evolution::BoundaryConditions::Type bc_type =
-      evolution::BoundaryConditions::Type::TimeDerivative;
+  explicit BjorhusBase(CkMigrateMessage* msg);
 
   void pup(PUP::er& p) override;
 
@@ -247,6 +164,8 @@ class ConstraintPreservingBjorhus final : public BoundaryCondition<Dim> {
       double time = std::numeric_limits<double>::signaling_NaN()) const;
 
  private:
+  virtual bool use_sommerfeld_gauge() const = 0;
+
   void compute_intermediate_vars(
       gsl::not_null<tnsr::I<DataVector, Dim, Frame::Inertial>*>
           unit_interface_normal_vector,
@@ -309,9 +228,105 @@ class ConstraintPreservingBjorhus final : public BoundaryCondition<Dim> {
       const tnsr::iaa<DataVector, Dim, Frame::Inertial>& d_spacetime_metric)
       const;
 
-  detail::ConstraintPreservingBjorhusType type_{
-      detail::ConstraintPreservingBjorhusType::ConstraintPreservingPhysical};
+  ConstraintPreservingBjorhusType type_{
+      ConstraintPreservingBjorhusType::ConstraintPreservingPhysical};
   std::unique_ptr<::MathFunction<1, Frame::Inertial>> incoming_wave_profile_{};
+};
+}  // namespace gh::BoundaryConditions::detail
+
+namespace gh::BoundaryConditions {
+/*!
+ * \brief Sets constraint preserving boundary conditions using the Bjorhus
+ * method.
+ *
+ * \details Boundary conditions for the generalized harmonic evolution system
+ * can be divided in to three parts, constraint-preserving, physical and gauge
+ * boundary conditions.
+ *
+ * The generalized harmonic (GH) evolution system is a first-order reduction of
+ * Einstein equations brought about by the imposition of GH gauge. This
+ * introduces constraints on the free (evolved) variables in addition to the
+ * standard Hamiltonian and momentum constraints. The constraint-preserving
+ * portion of the boundary conditions is designed to prevent the influx of
+ * constraint violations from external faces of the evolution domain, by damping
+ * them away on a controlled and short time-scale. These conditions are imposed
+ * as corrections to the characteristic projections of the right-hand-sides of
+ * the GH evolution equations (i.e. using Bjorhus' method \cite Bjorhus1995),
+ * as written down in Eq. (63) - (65) of \cite Lindblom2005qh . In addition to
+ * these equations, the fourth projection is simply frozen in the unlikely case
+ * its coordinate speed becomes negative, i.e. \f$d_t u^{\hat{1}+}{}_{ab}=0\f$
+ * (in the notation of \cite Lindblom2005qh). The gauge degrees
+ * of freedom are controlled by imposing a Sommerfeld-type condition (\f$L=0\f$
+ * member of the hierarchy derived in \cite BaylissTurkel) that allow gauge
+ * perturbations to pass through the boundary without strong reflections. These
+ * assume a spherical outer boundary, and can be written down as in Eq. (25) of
+ * \cite Rinne2007ui . Finally, the physical boundary conditions control the
+ * influx of inward propagating gravitational-wave solutions from the external
+ * boundaries. These are derived by considering the evolution system of the Weyl
+ * curvature tensor, and controlling the inward propagating characteristics of
+ * the system that are proportional to the Newman-Penrose curvature spinor
+ * components \f$\Psi_4\f$ and \f$\Psi_0\f$. Here we use Eq. (68) of
+ * \cite Lindblom2005qh to disallow any incoming waves. It is to be noted that
+ * all the above conditions are also imposed on characteristic modes with speeds
+ * exactly zero.
+ *
+ * An optional injected incoming-wave contribution can be specified through
+ * `IncomingWaveProfile`. The injected strain-rate tensor is
+ * \f[
+ *   \dot{h}_{ab} = \dot{f}(t)
+ *   \left(\hat{x}_a \hat{x}_b + \hat{y}_a \hat{y}_b - 2 \hat{z}_a
+ * \hat{z}_b\right),
+ * \f]
+ * where the configured profile is interpreted directly as \f$\dot{f}(t)\f$ and
+ * \f$\hat{x}_a\f$, \f$\hat{y}_a\f$ and \f$\hat{z}_a\f$ are the components of
+ * the coordinate basis vectors. This formula is taken from
+ * \cite Lindblom2005qh.  It should be considered an approximate perturbation
+ * rather than an exact gravitational wave which would have to be constructed at
+ * null-infinity. Note that the profile of the injected wave is specified at the
+ * outer boundary and its amplitude should be adjusted according to the usual
+ * 1/r scaling.
+ *
+ * This class provides two choices of combinations of the above corrections:
+ *  - `ConstraintPreserving` : this imposes the constraint-preserving and
+ * gauge-controlling corrections;
+ *  - `ConstraintPreservingPhysical` : this additionally restricts the influx of
+ * any physical gravitational waves from the outer boundary, in addition to
+ * preventing the influx of constraint violations and gauge perturbations.
+ *
+ * Select `NullGauge` at the outer boundary to use the zero-source null gauge
+ * with either choice of constraint and physical corrections.
+ *
+ * We refer to `Bjorhus::constraint_preserving_corrections_dt_v_psi()`,
+ * `Bjorhus::constraint_preserving_corrections_dt_v_zero()`,
+ * `Bjorhus::constraint_preserving_gauge_corrections_dt_v_minus()`, and
+ * `Bjorhus::constraint_preserving_gauge_physical_corrections_dt_v_minus()`
+ * for the further details on implementation.
+ *
+ * \note These boundary conditions assume a spherical outer boundary.
+ */
+template <size_t Dim>
+class ConstraintPreservingBjorhus final : public detail::BjorhusBase<Dim> {
+ public:
+  using detail::BjorhusBase<Dim>::BjorhusBase;
+
+  static constexpr Options::String help{
+      "ConstraintPreservingBjorhus boundary conditions setting the value of the"
+      "time derivatives of the spacetime metric, Phi and Pi to expressions that"
+      "prevent the influx of constraint violations and reflections."};
+  static std::string name() { return "ConstraintPreservingBjorhus"; }
+
+  WRAPPED_PUPable_decl_base_template(
+      domain::BoundaryConditions::BoundaryCondition,
+      ConstraintPreservingBjorhus);
+
+  auto get_clone() const -> std::unique_ptr<
+      domain::BoundaryConditions::BoundaryCondition> override;
+
+  static constexpr evolution::BoundaryConditions::Type bc_type =
+      evolution::BoundaryConditions::Type::TimeDerivative;
+
+ private:
+  bool use_sommerfeld_gauge() const override { return true; }
 };
 }  // namespace gh::BoundaryConditions
 

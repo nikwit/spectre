@@ -8,6 +8,7 @@
 #include "DataStructures/Tensor/EagerMath/DeterminantAndInverse.hpp"
 #include "DataStructures/Tensor/EagerMath/DotProduct.hpp"
 #include "DataStructures/Tensor/EagerMath/RaiseOrLowerIndex.hpp"
+#include "DataStructures/Tensor/Expressions/Evaluate.hpp"
 #include "DataStructures/Variables.hpp"
 #include "Evolution/Systems/GeneralizedHarmonic/BoundaryConditions/BjorhusImpl.hpp"
 #include "Evolution/Systems/GeneralizedHarmonic/Characteristics.hpp"
@@ -65,7 +66,7 @@ convert_constraint_preserving_bjorhus_type_from_yaml(
 }  // namespace detail
 
 template <size_t Dim>
-ConstraintPreservingBjorhus<Dim>::ConstraintPreservingBjorhus(
+detail::BjorhusBase<Dim>::BjorhusBase(
     const detail::ConstraintPreservingBjorhusType type,
     std::optional<std::unique_ptr<::MathFunction<1, Frame::Inertial>>>
         incoming_wave_profile)
@@ -75,15 +76,15 @@ ConstraintPreservingBjorhus<Dim>::ConstraintPreservingBjorhus(
                                  : nullptr) {
   if constexpr (Dim < 3) {
     if (incoming_wave_profile_ != nullptr) {
-      ERROR("IncomingWaveProfile can only be used for "
-            "ConstraintPreservingBjorhus in 3 spatial dimensions.");
+      ERROR(
+          "IncomingWaveProfile can only be used for "
+          "ConstraintPreservingBjorhus in 3 spatial dimensions.");
     }
   }
 }
 
 template <size_t Dim>
-ConstraintPreservingBjorhus<Dim>::ConstraintPreservingBjorhus(
-    const ConstraintPreservingBjorhus& rhs)
+detail::BjorhusBase<Dim>::BjorhusBase(const BjorhusBase& rhs)
     : BoundaryCondition<Dim>{dynamic_cast<const BoundaryCondition<Dim>&>(rhs)},
       type_(rhs.type_),
       incoming_wave_profile_(rhs.incoming_wave_profile_ != nullptr
@@ -91,8 +92,8 @@ ConstraintPreservingBjorhus<Dim>::ConstraintPreservingBjorhus(
                                  : nullptr) {}
 
 template <size_t Dim>
-ConstraintPreservingBjorhus<Dim>& ConstraintPreservingBjorhus<Dim>::operator=(
-    const ConstraintPreservingBjorhus& rhs) {
+detail::BjorhusBase<Dim>& detail::BjorhusBase<Dim>::operator=(
+    const BjorhusBase& rhs) {
   if (&rhs == this) {
     return *this;
   }
@@ -104,8 +105,7 @@ ConstraintPreservingBjorhus<Dim>& ConstraintPreservingBjorhus<Dim>::operator=(
 }
 
 template <size_t Dim>
-ConstraintPreservingBjorhus<Dim>::ConstraintPreservingBjorhus(
-    CkMigrateMessage* const msg)
+detail::BjorhusBase<Dim>::BjorhusBase(CkMigrateMessage* const msg)
     : BoundaryCondition<Dim>(msg) {}
 
 template <size_t Dim>
@@ -115,14 +115,14 @@ ConstraintPreservingBjorhus<Dim>::get_clone() const {
 }
 
 template <size_t Dim>
-void ConstraintPreservingBjorhus<Dim>::pup(PUP::er& p) {
+void detail::BjorhusBase<Dim>::pup(PUP::er& p) {
   BoundaryCondition<Dim>::pup(p);
   p | type_;
   p | incoming_wave_profile_;
 }
 
 template <size_t Dim>
-std::optional<std::string> ConstraintPreservingBjorhus<Dim>::dg_time_derivative(
+std::optional<std::string> detail::BjorhusBase<Dim>::dg_time_derivative(
     const gsl::not_null<tnsr::aa<DataVector, Dim, Frame::Inertial>*>
         dt_spacetime_metric_correction,
     const gsl::not_null<tnsr::aa<DataVector, Dim, Frame::Inertial>*>
@@ -343,29 +343,42 @@ std::optional<std::string> ConstraintPreservingBjorhus<Dim>::dg_time_derivative(
     }
   }
 
-  if (type_ == detail::ConstraintPreservingBjorhusType::ConstraintPreserving) {
-    Bjorhus::constraint_preserving_gauge_corrections_dt_v_minus(
+  Bjorhus::constraint_preserving_corrections_dt_v_minus(
+      make_not_null(&bc_dt_v_minus), outgoing_null_one_form,
+      incoming_null_vector, outgoing_null_vector, projection_ab, projection_Ab,
+      projection_AB, char_projected_rhs_dt_v_minus, constraint_char_zero_plus,
+      constraint_char_zero_minus, char_speeds);
+  if (type_ ==
+      detail::ConstraintPreservingBjorhusType::ConstraintPreservingPhysical) {
+    Bjorhus::detail::add_physical_terms_to_dt_v_minus(
+        make_not_null(&bc_dt_v_minus), gamma2, normal_covector,
+        unit_interface_normal_vector, spacetime_unit_normal_vector,
+        projection_ab, projection_Ab, projection_AB, inverse_spatial_metric,
+        extrinsic_curvature, spacetime_metric, inverse_spacetime_metric,
+        three_index_constraint, char_projected_rhs_dt_v_minus, phi, d_phi, d_pi,
+        char_speeds, time, incoming_wave_profile_.get());
+  }
+  if (use_sommerfeld_gauge()) {
+    Bjorhus::detail::add_gauge_sommerfeld_terms_to_dt_v_minus(
         make_not_null(&bc_dt_v_minus), gamma2, coords, incoming_null_one_form,
         outgoing_null_one_form, incoming_null_vector, outgoing_null_vector,
-        projection_ab, projection_Ab, projection_AB,
-        char_projected_rhs_dt_v_psi, char_projected_rhs_dt_v_minus,
-        constraint_char_zero_plus, constraint_char_zero_minus, char_speeds);
-  } else if (type_ == detail::ConstraintPreservingBjorhusType::
-                          ConstraintPreservingPhysical) {
-    Bjorhus::constraint_preserving_gauge_physical_corrections_dt_v_minus(
-        make_not_null(&bc_dt_v_minus), gamma2, coords, time, normal_covector,
-        unit_interface_normal_vector, spacetime_unit_normal_vector,
-        incoming_null_one_form, outgoing_null_one_form, incoming_null_vector,
-        outgoing_null_vector, projection_ab, projection_Ab, projection_AB,
-        inverse_spatial_metric, extrinsic_curvature, spacetime_metric,
-        inverse_spacetime_metric, three_index_constraint,
-        char_projected_rhs_dt_v_psi, char_projected_rhs_dt_v_minus,
-        constraint_char_zero_plus, constraint_char_zero_minus, phi, d_phi, d_pi,
-        char_speeds, incoming_wave_profile_.get());
+        projection_Ab, char_projected_rhs_dt_v_psi);
   } else {
-    ERROR(
-        "Failed to set dtVMinus. Input option must be one of "
-        "ConstraintPreserving or ConstraintPreservingPhysical");
+    // The ghost flux supplies the entire incoming gauge correction. Remove
+    // the gauge projection of the Bjorhus correction, including the gauge
+    // part of the -dt(v_minus) used to freeze the incoming characteristics.
+    const auto q = tenex::evaluate<ti::a>(bc_dt_v_minus(ti::a, ti::b) *
+                                          outgoing_null_vector(ti::B));
+    const auto ell_dot_q = dot_product(outgoing_null_vector, q);
+    for (size_t a = 0; a <= Dim; ++a) {
+      for (size_t b = a; b <= Dim; ++b) {
+        bc_dt_v_minus.get(a, b) += incoming_null_one_form.get(a) * q.get(b) +
+                                   incoming_null_one_form.get(b) * q.get(a) +
+                                   incoming_null_one_form.get(a) *
+                                       incoming_null_one_form.get(b) *
+                                       get(ell_dot_q);
+      }
+    }
   }
 
   // Only add corrections at grid points where the char speeds are negative
@@ -411,7 +424,7 @@ std::optional<std::string> ConstraintPreservingBjorhus<Dim>::dg_time_derivative(
 }
 
 template <size_t Dim>
-void ConstraintPreservingBjorhus<Dim>::compute_intermediate_vars(
+void detail::BjorhusBase<Dim>::compute_intermediate_vars(
     const gsl::not_null<tnsr::I<DataVector, Dim, Frame::Inertial>*>
         unit_interface_normal_vector,
     const gsl::not_null<tnsr::iaa<DataVector, Dim, Frame::Inertial>*>
@@ -577,7 +590,8 @@ PUP::able::PUP_ID ConstraintPreservingBjorhus<Dim>::my_PUP_ID = 0;
 
 #define DIM(data) BOOST_PP_TUPLE_ELEM(0, data)
 
-#define INSTANTIATION(r, data) \
+#define INSTANTIATION(r, data)                   \
+  template class detail::BjorhusBase<DIM(data)>; \
   template class ConstraintPreservingBjorhus<DIM(data)>;
 
 GENERATE_INSTANTIATIONS(INSTANTIATION, (1, 2, 3))
