@@ -9,6 +9,7 @@ spectre_target_sources(
   DampedWaveHelpers.cpp
   DhGaugeParameters.cpp
   Dispatch.cpp
+  FrozenGauge.cpp
   Gauges.cpp
   HalfPiPhiTwoNormals.cpp
   Harmonic.cpp
@@ -27,6 +28,7 @@ spectre_target_headers(
   Dispatch.hpp
   Dispatch.tpp
   Factory.hpp
+  FrozenGauge.hpp
   Gauges.hpp
   HalfPiPhiTwoNormals.hpp
   Harmonic.hpp

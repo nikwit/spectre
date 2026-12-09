@@ -12,6 +12,7 @@ spectre_target_headers(
   INCLUDE_DIRECTORY ${CMAKE_SOURCE_DIR}/src
   HEADERS
   DhGaugeParameters.hpp
+  FrozenGauge.hpp
   GaugeCondition.hpp
   GaugeCondition.tpp
   )
