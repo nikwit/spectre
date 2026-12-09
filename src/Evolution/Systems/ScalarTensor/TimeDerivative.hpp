@@ -4,6 +4,8 @@
 #pragma once
 
 #include <cstddef>
+#include <optional>
+#include <tuple>
 
 #include "DataStructures/DataBox/PrefixHelpers.hpp"
 #include "DataStructures/DataBox/Prefixes.hpp"
@@ -146,6 +148,13 @@ struct TimeDerivative {
                             Frame::Inertial>& inverse_jacobian,
       const std::optional<tnsr::I<DataVector, dim, Frame::Inertial>>&
           mesh_velocity,
+      const Variables<gh::gauges::Tags::frozen_gauge_tags<dim>>& frozen_gauge,
+      const std::optional<std::tuple<
+          tnsr::I<DataVector, dim, Frame::Inertial>,
+          ::InverseJacobian<DataVector, dim, Frame::Grid, Frame::Inertial>,
+          ::Jacobian<DataVector, dim, Frame::Grid, Frame::Inertial>,
+          tnsr::I<DataVector, dim, Frame::Inertial>>>&
+          grid_to_inertial_quantities,
 
       // Scalar argument variables
       const Scalar<DataVector>& pi_scalar,

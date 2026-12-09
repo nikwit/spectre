@@ -9,8 +9,11 @@
 #include "DataStructures/DataBox/DataBox.hpp"
 #include "DataStructures/DataVector.hpp"
 #include "DataStructures/Tensor/Tensor.hpp"
+#include "DataStructures/Variables.hpp"
+#include "Domain/TagsTimeDependent.hpp"
 #include "Evolution/Systems/GeneralizedHarmonic/GaugeSourceFunctions/Gauges.hpp"
 #include "Evolution/Systems/GeneralizedHarmonic/GaugeSourceFunctions/Harmonic.hpp"
+#include "Evolution/Systems/GeneralizedHarmonic/GaugeSourceFunctions/Tags/FrozenGauge.hpp"
 #include "Evolution/Systems/GeneralizedHarmonic/GaugeSourceFunctions/Tags/GaugeCondition.hpp"
 #include "Evolution/Systems/GeneralizedHarmonic/Tags.hpp"
 #include "Helpers/DataStructures/DataBox/TestHelpers.hpp"
@@ -45,7 +48,8 @@ void test() {
           ::Events::Tags::ObserverCoordinates<Dim, Frame::Inertial>,
           ::Events::Tags::ObserverInverseJacobian<Dim, Frame::ElementLogical,
                                                   Frame::Inertial>,
-          gh::gauges::Tags::GaugeCondition>,
+          gh::gauges::Tags::GaugeCondition, gh::gauges::Tags::FrozenGauge<Dim>,
+          domain::Tags::CoordinatesMeshVelocityAndJacobians<Dim>>,
       db::AddComputeTags<gh::gauges::Tags::GaugeAndDerivativeCompute<
           Dim, gh::Solutions::all_solutions<Dim>>>>(
       Scalar<DataVector>{}, tnsr::I<DataVector, Dim, Frame::Inertial>{},
@@ -60,7 +64,9 @@ void test() {
       InverseJacobian<DataVector, Dim, Frame::ElementLogical,
                       Frame::Inertial>{},
       std::unique_ptr<gh::gauges::GaugeCondition>{
-          std::make_unique<gh::gauges::Harmonic>()});
+          std::make_unique<gh::gauges::Harmonic>()},
+      Variables<gh::gauges::Tags::frozen_gauge_tags<Dim>>{},
+      typename domain::Tags::CoordinatesMeshVelocityAndJacobians<Dim>::type{});
 
   const size_t num_points =
       db::get<::Events::Tags::ObserverMesh<Dim>>(box).number_of_grid_points();

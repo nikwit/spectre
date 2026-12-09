@@ -2,6 +2,7 @@
 // See LICENSE.txt for details.
 
 #include <optional>
+#include <tuple>
 
 #include "DataStructures/DataBox/PrefixHelpers.hpp"
 #include "DataStructures/DataBox/Prefixes.hpp"
@@ -62,7 +63,16 @@
       const InverseJacobian<DataVector, DIM(data), Frame::ElementLogical,      \
                             Frame::Inertial>& inverse_jacobian,                \
       const std::optional<tnsr::I<DataVector, DIM(data), Frame::Inertial>>&    \
-          mesh_velocity_from_time_deriv_args);                                 \
+          mesh_velocity_from_time_deriv_args,                                  \
+      const Variables<::gh::gauges::Tags::frozen_gauge_tags<DIM(data)>>&       \
+          frozen_gauge,                                                        \
+      const std::optional<std::tuple<                                          \
+          tnsr::I<DataVector, DIM(data), Frame::Inertial>,                     \
+          ::InverseJacobian<DataVector, DIM(data), Frame::Grid,                \
+                            Frame::Inertial>,                                  \
+          ::Jacobian<DataVector, DIM(data), Frame::Grid, Frame::Inertial>,     \
+          tnsr::I<DataVector, DIM(data), Frame::Inertial>>>&                   \
+          grid_to_inertial_quantities);                                        \
   INSTANTIATE_PARTIAL_DERIVATIVES_WITH_SYSTEM(gh::System<DIM(data)>,           \
                                               DIM(data), Frame::Inertial)      \
   INSTANTIATE_CARTOON_PARTIAL_DERIVATIVES_WITH_SYSTEM(                         \

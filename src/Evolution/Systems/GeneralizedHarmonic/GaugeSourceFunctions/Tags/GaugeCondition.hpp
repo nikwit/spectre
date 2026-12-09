@@ -5,6 +5,8 @@
 
 #include <cstddef>
 #include <memory>
+#include <optional>
+#include <tuple>
 
 #include "DataStructures/DataBox/Tag.hpp"
 #include "DataStructures/DataVector.hpp"
@@ -12,7 +14,9 @@
 #include "DataStructures/Variables.hpp"
 #include "DataStructures/VariablesTag.hpp"
 #include "Domain/Tags.hpp"
+#include "Domain/TagsTimeDependent.hpp"
 #include "Evolution/Systems/GeneralizedHarmonic/GaugeSourceFunctions/Gauges.hpp"
+#include "Evolution/Systems/GeneralizedHarmonic/GaugeSourceFunctions/Tags/FrozenGauge.hpp"
 #include "Evolution/Systems/GeneralizedHarmonic/Tags.hpp"
 #include "NumericalAlgorithms/Spectral/Mesh.hpp"
 #include "Options/String.hpp"
@@ -73,7 +77,8 @@ struct GaugeAndDerivativeCompute
       ::Tags::Time, ::Events::Tags::ObserverCoordinates<Dim, Frame::Inertial>,
       ::Events::Tags::ObserverInverseJacobian<Dim, Frame::ElementLogical,
                                               Frame::Inertial>,
-      Tags::GaugeCondition>;
+      Tags::GaugeCondition, Tags::FrozenGauge<Dim>,
+      domain::Tags::CoordinatesMeshVelocityAndJacobians<Dim>>;
 
   static void function(
       gsl::not_null<return_type*> gauge_and_deriv,
@@ -89,7 +94,14 @@ struct GaugeAndDerivativeCompute
       const tnsr::I<DataVector, Dim, Frame::Inertial>& inertial_coords,
       const InverseJacobian<DataVector, Dim, Frame::ElementLogical,
                             Frame::Inertial>& inverse_jacobian,
-      const gauges::GaugeCondition& gauge_condition);
+      const gauges::GaugeCondition& gauge_condition,
+      const Variables<Tags::frozen_gauge_tags<Dim>>& frozen_gauge,
+      const std::optional<std::tuple<
+          tnsr::I<DataVector, Dim, Frame::Inertial>,
+          ::InverseJacobian<DataVector, Dim, Frame::Grid, Frame::Inertial>,
+          ::Jacobian<DataVector, Dim, Frame::Grid, Frame::Inertial>,
+          tnsr::I<DataVector, Dim, Frame::Inertial>>>&
+          grid_to_inertial_quantities);
 };
 }  // namespace Tags
 }  // namespace gh::gauges

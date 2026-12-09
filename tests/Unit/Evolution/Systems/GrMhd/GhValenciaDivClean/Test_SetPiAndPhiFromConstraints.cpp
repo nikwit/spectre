@@ -200,11 +200,13 @@ SPECTRE_TEST_CASE(
         get<gh::Tags::Pi<DataVector, 3>>(initial_vars);
     tnsr::iaa<DataVector, 3, Frame::Inertial> expected_phi =
         get<gh::Tags::Phi<DataVector, 3>>(initial_vars);
+    Variables<gh::gauges::Tags::frozen_gauge_tags<3>> expected_frozen_gauge{};
     gh::gauges::SetPiAndPhiFromConstraints<
         ghmhd::GhValenciaDivClean::InitialData::
             analytic_solutions_and_data_list,
-        3>::impl(make_not_null(&expected_pi), make_not_null(&expected_phi), 0.,
-                 mesh, db::get<domain::Tags::ElementMap<3, Frame::Grid>>(box),
+        3>::impl(make_not_null(&expected_pi), make_not_null(&expected_phi),
+                 make_not_null(&expected_frozen_gauge), 0., mesh,
+                 db::get<domain::Tags::ElementMap<3, Frame::Grid>>(box),
                  db::get<domain::CoordinateMaps::Tags::CoordinateMap<
                      3, Frame::Grid, Frame::Inertial>>(box),
                  db::get<domain::Tags::FunctionsOfTime>(box),
@@ -216,6 +218,12 @@ SPECTRE_TEST_CASE(
     CHECK(pi == expected_pi);
     const auto& phi = db::get<gh::Tags::Phi<DataVector, 3>>(box);
     CHECK(phi == expected_phi);
+    // The frozen gauge is only set for the roll-on gauge condition
+    CHECK(db::get<gh::gauges::Tags::FrozenGauge<3>>(box) ==
+          expected_frozen_gauge);
+    CHECK(expected_frozen_gauge ==
+          Variables<gh::gauges::Tags::frozen_gauge_tags<3>>{
+              mesh.number_of_grid_points(), 0.0});
   };
 
   // Check that initial grid is fine.

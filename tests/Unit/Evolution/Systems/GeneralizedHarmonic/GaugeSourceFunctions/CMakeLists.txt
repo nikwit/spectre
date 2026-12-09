@@ -6,6 +6,7 @@ set(LIBRARY "Test_GeneralizedHarmonicGaugeSourceFunctions")
 set(LIBRARY_SOURCES
   Test_AnalyticChristoffel.cpp
   Test_DampedHarmonic.cpp
+  Test_DampedHarmonicRollon.cpp
   Test_DampedWaveHelpers.cpp
   Test_FrozenGauge.cpp
   Test_HalfPiPhiTwoNormals.cpp

@@ -4,6 +4,8 @@
 #pragma once
 
 #include <cstddef>
+#include <optional>
+#include <tuple>
 
 #include "DataStructures/Tensor/TypeAliases.hpp"
 #include "Domain/Tags.hpp"
@@ -11,6 +13,7 @@
 #include "Evolution/DiscontinuousGalerkin/TimeDerivativeDecisions.hpp"
 #include "Evolution/Systems/GeneralizedHarmonic/DuDtTempTags.hpp"
 #include "Evolution/Systems/GeneralizedHarmonic/GaugeSourceFunctions/Gauges.hpp"
+#include "Evolution/Systems/GeneralizedHarmonic/GaugeSourceFunctions/Tags/FrozenGauge.hpp"
 #include "Evolution/Systems/GeneralizedHarmonic/GaugeSourceFunctions/Tags/GaugeCondition.hpp"
 #include "Evolution/Systems/GeneralizedHarmonic/Tags.hpp"
 #include "PointwiseFunctions/GeneralRelativity/GeneralizedHarmonic/ConstraintDampingTags.hpp"
@@ -137,7 +140,9 @@ struct TimeDerivative {
                  domain::Tags::Coordinates<Dim, Frame::Inertial>,
                  domain::Tags::InverseJacobian<Dim, Frame::ElementLogical,
                                                Frame::Inertial>,
-                 domain::Tags::MeshVelocity<Dim, Frame::Inertial>>;
+                 domain::Tags::MeshVelocity<Dim, Frame::Inertial>,
+                 gauges::Tags::FrozenGauge<Dim>,
+                 domain::Tags::CoordinatesMeshVelocityAndJacobians<Dim>>;
 
   static evolution::dg::TimeDerivativeDecisions<Dim> apply(
       gsl::not_null<tnsr::aa<DataVector, Dim>*> dt_spacetime_metric,
@@ -187,6 +192,13 @@ struct TimeDerivative {
       const InverseJacobian<DataVector, Dim, Frame::ElementLogical,
                             Frame::Inertial>& inverse_jacobian,
       const std::optional<tnsr::I<DataVector, Dim, Frame::Inertial>>&
-          mesh_velocity);
+          mesh_velocity,
+      const Variables<gauges::Tags::frozen_gauge_tags<Dim>>& frozen_gauge,
+      const std::optional<std::tuple<
+          tnsr::I<DataVector, Dim, Frame::Inertial>,
+          ::InverseJacobian<DataVector, Dim, Frame::Grid, Frame::Inertial>,
+          ::Jacobian<DataVector, Dim, Frame::Grid, Frame::Inertial>,
+          tnsr::I<DataVector, Dim, Frame::Inertial>>>&
+          grid_to_inertial_quantities);
 };
 }  // namespace gh

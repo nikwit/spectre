@@ -6,6 +6,8 @@
 #include "Evolution/Systems/GeneralizedHarmonic/GaugeSourceFunctions/Tags/GaugeCondition.hpp"
 
 #include <cstddef>
+#include <optional>
+#include <tuple>
 
 #include "DataStructures/DataVector.hpp"
 #include "DataStructures/Tensor/IndexType.hpp"
@@ -37,7 +39,14 @@ void GaugeAndDerivativeCompute<Dim, AllSolutionsForChristoffelAnalytic>::
         const tnsr::I<DataVector, Dim, Frame::Inertial>& inertial_coords,
         const InverseJacobian<DataVector, Dim, Frame::ElementLogical,
                               Frame::Inertial>& inverse_jacobian,
-        const gauges::GaugeCondition& gauge_condition) {
+        const gauges::GaugeCondition& gauge_condition,
+        const Variables<Tags::frozen_gauge_tags<Dim>>& frozen_gauge,
+        const std::optional<std::tuple<
+            tnsr::I<DataVector, Dim, Frame::Inertial>,
+            ::InverseJacobian<DataVector, Dim, Frame::Grid, Frame::Inertial>,
+            ::Jacobian<DataVector, Dim, Frame::Grid, Frame::Inertial>,
+            tnsr::I<DataVector, Dim, Frame::Inertial>>>&
+            grid_to_inertial_quantities) {
   if (const size_t num_points = mesh.number_of_grid_points();
       UNLIKELY(gauge_and_deriv->number_of_grid_points() != num_points)) {
     gauge_and_deriv->initialize(num_points);
@@ -79,6 +88,6 @@ void GaugeAndDerivativeCompute<Dim, AllSolutionsForChristoffelAnalytic>::
       lapse, shift, sqrt_det_spatial_metric, inverse_spatial_metric,
       d4_spacetime_metric, half_pi_two_normals, half_phi_two_normals,
       spacetime_metric, phi, mesh, time, inertial_coords, inverse_jacobian,
-      gauge_condition);
+      gauge_condition, frozen_gauge, grid_to_inertial_quantities);
 }
 }  // namespace gh::gauges::Tags

@@ -282,7 +282,7 @@ void test_derived_class(const Mesh<Dim>& mesh) {
       make_not_null(&gauge_h), make_not_null(&d4_gauge_h), lapse, shift,
       sqrt_det_spatial_metric, inverse_spatial_metric, d4_spacetime_metric,
       half_pi_two_normals, half_phi_two_normals, spacetime_metric, phi, mesh,
-      time, inertial_coords, {}, *gauge_condition);
+      time, inertial_coords, {}, *gauge_condition, {}, {});
 
   tnsr::a<DataVector, Dim, Frame::Inertial> expected_gauge_h(num_points);
   tnsr::ab<DataVector, Dim, Frame::Inertial> expected_d4_gauge_h(num_points);

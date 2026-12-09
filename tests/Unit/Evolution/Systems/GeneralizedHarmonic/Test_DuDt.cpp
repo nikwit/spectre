@@ -587,7 +587,7 @@ void test_compute_dudt(const gsl::not_null<Generator*> generator) {
       make_not_null(&gauge_h), make_not_null(&d4_gauge_h), lapse, shift,
       sqrt_det_spatial_metric, inverse_spatial_metric, da_spacetime_metric,
       half_pi_two_normals, half_phi_two_normals, spacetime_metric, phi, mesh,
-      time, inertial_coords, inv_jac, gauge_condition);
+      time, inertial_coords, inv_jac, gauge_condition, {}, {});
 
   const auto [expected_dt_spacetime_metric, expected_dt_pi, expected_dt_phi] =
       gh_rhs_reference_impl(
@@ -670,8 +670,8 @@ void test_compute_dudt(const gsl::not_null<Generator*> generator) {
       make_not_null(
           &get<gr::Tags::SpacetimeNormalVector<DataVector, Dim>>(buffer)),
       d_spacetime_metric, d_pi, d_phi, spacetime_metric, pi, phi, gamma0,
-      gamma1, gamma2, gauge_condition, mesh, time, inertial_coords, inv_jac,
-      {});
+      gamma1, gamma2, gauge_condition, mesh, time, inertial_coords, inv_jac, {},
+      {}, {});
 
   CHECK_ITERABLE_APPROX(get<gh::Tags::ConstraintGamma1>(buffer), gamma1);
   CHECK_ITERABLE_APPROX(get<gh::Tags::ConstraintGamma2>(buffer), gamma2);
@@ -769,8 +769,8 @@ void test_compute_dudt(const gsl::not_null<Generator*> generator) {
       make_not_null(
           &get<gr::Tags::SpacetimeNormalVector<DataVector, Dim>>(buffer)),
       d_spacetime_metric, d_pi, d_phi, spacetime_metric, pi, phi, gamma0,
-      gamma1, gamma2, gauge_condition, mesh, time, inertial_coords, inv_jac,
-      {});
+      gamma1, gamma2, gauge_condition, mesh, time, inertial_coords, inv_jac, {},
+      {}, {});
 
   tnsr::aa<DataVector, Dim, Frame::Inertial> dt_spacetime_metric_moving_mesh(
       mesh.number_of_grid_points());
@@ -820,7 +820,7 @@ void test_compute_dudt(const gsl::not_null<Generator*> generator) {
           &get<gr::Tags::SpacetimeNormalVector<DataVector, Dim>>(buffer)),
       d_spacetime_metric, d_pi, d_phi, spacetime_metric, pi, phi, gamma0,
       gamma1, gamma2, gauge_condition, mesh, time, inertial_coords, inv_jac,
-      std::optional{mesh_velocity});
+      std::optional{mesh_velocity}, {}, {});
 
   for (size_t a = 0; a < Dim + 1; ++a) {
     for (size_t b = a; b < Dim + 1; ++b) {

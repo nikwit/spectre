@@ -2,6 +2,7 @@
 // See LICENSE.txt for details.
 
 #include <optional>
+#include <tuple>
 
 #include "DataStructures/DataBox/PrefixHelpers.hpp"
 #include "DataStructures/DataBox/Prefixes.hpp"
@@ -57,6 +58,12 @@ evolution::dg::Actions::detail::volume_terms<::ScalarTensor::TimeDerivative>(
                           Frame::Inertial>& inverse_jacobian,
     const std::optional<tnsr::I<DataVector, 3, Frame::Inertial>>&
         mesh_velocity_gh,
+    const Variables<::gh::gauges::Tags::frozen_gauge_tags<3>>& frozen_gauge,
+    const std::optional<std::tuple<
+        tnsr::I<DataVector, 3, Frame::Inertial>,
+        ::InverseJacobian<DataVector, 3, Frame::Grid, Frame::Inertial>,
+        ::Jacobian<DataVector, 3, Frame::Grid, Frame::Inertial>,
+        tnsr::I<DataVector, 3, Frame::Inertial>>>& grid_to_inertial_quantities,
     // Scalar argument variables
     const Scalar<DataVector>& pi_scalar,
     const tnsr::i<DataVector, 3>& phi_scalar,

@@ -207,7 +207,11 @@ struct ComputeTimeDerivImpl<
                      db::get<evolution::dg::subcell::Tags::Mesh<3>>(*box), time,
                      inertial_coords,
                      cell_centered_logical_to_inertial_inv_jacobian,
-                     mesh_velocity_subcell);
+                     mesh_velocity_subcell,
+                     // The frozen gauge of the roll-on gauge condition is not
+                     // supported on the subcell grid.
+                     Variables<gh::gauges::Tags::frozen_gauge_tags<3>>{},
+                     std::nullopt);
     if (get<gh::gauges::Tags::GaugeCondition>(*box).is_harmonic()) {
       get(get<gr::Tags::SqrtDetSpatialMetric<DataVector>>(*temp_tags_ptr)) =
           sqrt(

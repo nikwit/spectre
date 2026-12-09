@@ -45,6 +45,7 @@ namespace grmhd::GhValenciaDivClean {
  * gauge.
  */
 struct SetPiAndPhiFromConstraints {
+  using simple_tags = tmpl::list<gh::gauges::Tags::FrozenGauge<3>>;
   using const_global_cache_tags =
       typename gh::gauges::SetPiAndPhiFromConstraints<
           ghmhd::GhValenciaDivClean::InitialData::
@@ -65,7 +66,8 @@ struct SetPiAndPhiFromConstraints {
       const ArrayIndex& /*array_index*/, ActionList /*meta*/,
       const ParallelComponent* const /*meta*/) {
     db::mutate_apply<
-        tmpl::list<gh::Tags::Pi<DataVector, 3>, gh::Tags::Phi<DataVector, 3>>,
+        tmpl::list<gh::Tags::Pi<DataVector, 3>, gh::Tags::Phi<DataVector, 3>,
+                   gh::gauges::Tags::FrozenGauge<3>>,
         tmpl::list<
             ::Tags::Time, domain::Tags::Mesh<3>,
             domain::Tags::ElementMap<3, Frame::Grid>,
@@ -80,6 +82,9 @@ struct SetPiAndPhiFromConstraints {
             evolution::dg::subcell::Tags::ActiveGrid>>(
         [](const gsl::not_null<tnsr::aa<DataVector, 3, Frame::Inertial>*> pi,
            const gsl::not_null<tnsr::iaa<DataVector, 3, Frame::Inertial>*> phi,
+           const gsl::not_null<
+               Variables<gh::gauges::Tags::frozen_gauge_tags<3>>*>
+               frozen_gauge,
            const double initial_time, const Mesh<3>& dg_mesh,
            const ElementMap<3, Frame::Grid>& logical_to_grid_map,
            const domain::CoordinateMapBase<Frame::Grid, Frame::Inertial, 3>&
@@ -101,15 +106,16 @@ struct SetPiAndPhiFromConstraints {
             gh::gauges::SetPiAndPhiFromConstraints<
                 ghmhd::GhValenciaDivClean::InitialData::
                     analytic_solutions_and_data_list,
-                3>::impl(pi, phi, initial_time, dg_mesh, logical_to_grid_map,
-                         grid_to_inertial_map, functions_of_time,
-                         dg_logical_coordinates, spacetime_metric,
-                         gauge_condition, set_pi_and_phi_from_constraints);
+                3>::impl(pi, phi, frozen_gauge, initial_time, dg_mesh,
+                         logical_to_grid_map, grid_to_inertial_map,
+                         functions_of_time, dg_logical_coordinates,
+                         spacetime_metric, gauge_condition,
+                         set_pi_and_phi_from_constraints);
           } else {
             gh::gauges::SetPiAndPhiFromConstraints<
                 ghmhd::GhValenciaDivClean::InitialData::
                     analytic_solutions_and_data_list,
-                3>::impl(pi, phi, initial_time, subcell_mesh,
+                3>::impl(pi, phi, frozen_gauge, initial_time, subcell_mesh,
                          logical_to_grid_map, grid_to_inertial_map,
                          functions_of_time, subcell_logical_coordinates,
                          spacetime_metric, gauge_condition,

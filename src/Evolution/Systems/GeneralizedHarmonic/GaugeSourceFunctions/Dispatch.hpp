@@ -3,8 +3,13 @@
 
 #pragma once
 
+#include <cstddef>
+#include <optional>
+#include <tuple>
+
 #include "DataStructures/Tensor/TypeAliases.hpp"
 #include "Evolution/Systems/GeneralizedHarmonic/GaugeSourceFunctions/Gauges.hpp"
+#include "Evolution/Systems/GeneralizedHarmonic/GaugeSourceFunctions/Tags/FrozenGauge.hpp"
 #include "Utilities/Gsl.hpp"
 
 /// \cond
@@ -20,6 +25,11 @@ namespace gh::gauges {
  * Which of the arguments to this function are used will depend on the gauge
  * condition, but since that is a runtime choice we need support for all gauge
  * conditions.
+ *
+ * The `frozen_gauge` and the `grid_to_inertial_quantities` (the inertial
+ * coordinates, the inverse Jacobian and Jacobian of the grid-to-inertial map,
+ * and the mesh velocity, or `std::nullopt` if the mesh is not moving) are only
+ * used by the `DampedHarmonicRollon` gauge condition.
  */
 template <class AllSolutionsForChristoffelAnalytic, size_t Dim>
 void dispatch(
@@ -38,5 +48,12 @@ void dispatch(
     const tnsr::I<DataVector, Dim, Frame::Inertial>& inertial_coords,
     const InverseJacobian<DataVector, Dim, Frame::ElementLogical,
                           Frame::Inertial>& inverse_jacobian,
-    const GaugeCondition& gauge_condition);
+    const GaugeCondition& gauge_condition,
+    const Variables<Tags::frozen_gauge_tags<Dim>>& frozen_gauge,
+    const std::optional<std::tuple<
+        tnsr::I<DataVector, Dim, Frame::Inertial>,
+        ::InverseJacobian<DataVector, Dim, Frame::Grid, Frame::Inertial>,
+        ::Jacobian<DataVector, Dim, Frame::Grid, Frame::Inertial>,
+        tnsr::I<DataVector, Dim, Frame::Inertial>>>&
+        grid_to_inertial_quantities);
 }  // namespace gh::gauges

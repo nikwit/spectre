@@ -13,12 +13,14 @@
 #include "DataStructures/DataBox/DataBox.hpp"
 #include "DataStructures/DataVector.hpp"
 #include "DataStructures/Tensor/Tensor.hpp"
+#include "DataStructures/Variables.hpp"
 #include "Domain/ElementMap.hpp"
 #include "Domain/FunctionsOfTime/FunctionOfTime.hpp"
 #include "Domain/FunctionsOfTime/Tags.hpp"
 #include "Domain/Tags.hpp"
 #include "Domain/TagsTimeDependent.hpp"
 #include "Evolution/Initialization/Tags.hpp"
+#include "Evolution/Systems/GeneralizedHarmonic/GaugeSourceFunctions/Tags/FrozenGauge.hpp"
 #include "Evolution/Systems/GeneralizedHarmonic/GaugeSourceFunctions/Tags/GaugeCondition.hpp"
 #include "Evolution/Systems/GeneralizedHarmonic/Tags.hpp"
 #include "Parallel/AlgorithmExecution.hpp"
@@ -60,9 +62,18 @@ struct SetPiAndPhiFromConstraintsCacheMutator {
  *
  * This is necessary to ensure the initial data is in the desired evolution
  * gauge and that the 1- and 3-index constraints are satisfied.
+ *
+ * If the gauge condition is `gh::gauges::DampedHarmonicRollon` this action
+ * also sets up the initial gauge source function that is frozen on the grid
+ * (`gh::gauges::Tags::FrozenGauge`). See `gh::gauges::DampedHarmonicRollon`
+ * for details. The acceleration of the grid that is needed to hold the shift
+ * fixed in the grid frame is computed with a one-sided finite difference in
+ * time of the mesh velocity. For all other gauge conditions the frozen gauge
+ * is set to zero.
  */
 template <class AllSolutionsForChristoffelAnalytic, size_t Dim>
 struct SetPiAndPhiFromConstraints {
+  using simple_tags = tmpl::list<gh::gauges::Tags::FrozenGauge<Dim>>;
   using const_global_cache_tags = tmpl::list<gh::gauges::Tags::GaugeCondition>;
   using mutable_global_cache_tags =
       tmpl::list<gh::Tags::SetPiAndPhiFromConstraints>;
@@ -77,7 +88,8 @@ struct SetPiAndPhiFromConstraints {
       const ParallelComponent* const /*meta*/) {
     db::mutate_apply<
         tmpl::list<gh::Tags::Pi<DataVector, Dim>,
-                   gh::Tags::Phi<DataVector, Dim>>,
+                   gh::Tags::Phi<DataVector, Dim>,
+                   gh::gauges::Tags::FrozenGauge<Dim>>,
         tmpl::list<::Tags::Time, domain::Tags::Mesh<Dim>,
                    domain::Tags::ElementMap<Dim, Frame::Grid>,
                    domain::CoordinateMaps::Tags::CoordinateMap<Dim, Frame::Grid,
@@ -94,6 +106,7 @@ struct SetPiAndPhiFromConstraints {
   static void impl(
       gsl::not_null<tnsr::aa<DataVector, Dim, Frame::Inertial>*> pi,
       gsl::not_null<tnsr::iaa<DataVector, Dim, Frame::Inertial>*> phi,
+      gsl::not_null<Variables<Tags::frozen_gauge_tags<Dim>>*> frozen_gauge,
       double time, const Mesh<Dim>& mesh,
       const ElementMap<Dim, Frame::Grid>& logical_to_grid_map,
       const domain::CoordinateMapBase<Frame::Grid, Frame::Inertial, Dim>&

@@ -6,6 +6,7 @@ spectre_target_sources(
   PRIVATE
   AnalyticChristoffel.cpp
   DampedHarmonic.cpp
+  DampedHarmonicRollon.cpp
   DampedWaveHelpers.cpp
   DhGaugeParameters.cpp
   Dispatch.cpp
@@ -23,6 +24,7 @@ spectre_target_headers(
   HEADERS
   AnalyticChristoffel.hpp
   DampedHarmonic.hpp
+  DampedHarmonicRollon.hpp
   DampedWaveHelpers.hpp
   DhGaugeParameters.hpp
   Dispatch.hpp

@@ -4,6 +4,8 @@
 #include "Evolution/Systems/ScalarTensor/TimeDerivative.hpp"
 
 #include <cstddef>
+#include <optional>
+#include <tuple>
 
 #include "DataStructures/DataBox/PrefixHelpers.hpp"
 #include "DataStructures/DataBox/Prefixes.hpp"
@@ -108,6 +110,13 @@ evolution::dg::TimeDerivativeDecisions<3> TimeDerivative::apply(
                           Frame::Inertial>& inverse_jacobian,
     const std::optional<tnsr::I<DataVector, dim, Frame::Inertial>>&
         mesh_velocity,
+    const Variables<gh::gauges::Tags::frozen_gauge_tags<dim>>& frozen_gauge,
+    const std::optional<std::tuple<
+        tnsr::I<DataVector, dim, Frame::Inertial>,
+        ::InverseJacobian<DataVector, dim, Frame::Grid, Frame::Inertial>,
+        ::Jacobian<DataVector, dim, Frame::Grid, Frame::Inertial>,
+        tnsr::I<DataVector, dim, Frame::Inertial>>>&
+        grid_to_inertial_quantities,
 
     // Scalar argument variables
     const Scalar<DataVector>& pi_scalar,
@@ -144,7 +153,8 @@ evolution::dg::TimeDerivativeDecisions<3> TimeDerivative::apply(
           // GH argument variables
           d_spacetime_metric, d_pi, d_phi, spacetime_metric, pi, phi, gamma0,
           gamma1, gamma2, gauge_condition, mesh, time, inertial_coords,
-          inverse_jacobian, mesh_velocity);
+          inverse_jacobian, mesh_velocity, frozen_gauge,
+          grid_to_inertial_quantities);
 
   // Compute sourceless part of the RHS of the scalar equation
   CurvedScalarWave::TimeDerivative<dim>::apply(

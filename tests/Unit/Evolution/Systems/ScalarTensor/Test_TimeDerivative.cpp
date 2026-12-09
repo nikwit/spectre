@@ -207,6 +207,9 @@ SPECTRE_TEST_CASE("Unit.Evolution.Systems.ScalarTensor.TimeDerivative",
                                                     Frame::Inertial>>(
               arg_variables),
           tuples::get<domain::Tags::MeshVelocity<3, Frame::Inertial>>(
+              arg_variables),
+          tuples::get<gh::gauges::Tags::FrozenGauge<3>>(arg_variables),
+          tuples::get<domain::Tags::CoordinatesMeshVelocityAndJacobians<3>>(
               arg_variables));
 
   // The time derivative function for CurvedScalarWave is
@@ -381,6 +384,9 @@ SPECTRE_TEST_CASE("Unit.Evolution.Systems.ScalarTensor.TimeDerivative",
                                                 Frame::Inertial>>(
           arg_variables),
       tuples::get<domain::Tags::MeshVelocity<3, Frame::Inertial>>(
+          arg_variables),
+      tuples::get<gh::gauges::Tags::FrozenGauge<3>>(arg_variables),
+      tuples::get<domain::Tags::CoordinatesMeshVelocityAndJacobians<3>>(
           arg_variables),
       // Scalar argument tags
       tuples::get<CurvedScalarWave::Tags::Pi>(arg_variables),

@@ -51,7 +51,8 @@ void test() {
   // gauge.
   gh::gauges::dispatch<gh::Solutions::all_solutions<Dim>>(
       make_not_null(&gauge_h), make_not_null(&d4_gauge_h), {}, {}, {}, {}, {},
-      {}, {}, {}, {}, Mesh<Dim>{}, time, inertial_coords, {}, *gauge_condition);
+      {}, {}, {}, {}, Mesh<Dim>{}, time, inertial_coords, {}, *gauge_condition,
+      {}, {});
   CHECK(gauge_h == tnsr::a<DataVector, Dim, Frame::Inertial>(num_points, 0.0));
   CHECK(d4_gauge_h ==
         tnsr::ab<DataVector, Dim, Frame::Inertial>(num_points, 0.0));

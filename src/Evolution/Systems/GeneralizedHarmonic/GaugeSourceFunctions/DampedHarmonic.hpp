@@ -33,7 +33,12 @@ namespace gauges {
  * (`damped_harmonic_rollon`), and a "non-rollon" version (`damped_harmonic`).
  * In the non-rollon version the rollon function \f$R(t)=1\f$.
  *
- * \warning Only the non-rollon version can be used with a moving mesh.
+ * \warning The rollon version takes the initial gauge source function and
+ * its spacetime derivative in the inertial frame at the current time. On a
+ * moving mesh these must be recomputed at every time, which is done by
+ * `gh::gauges::frozen_gauge_and_spacetime_derivative` for a gauge that is
+ * frozen on the grid. Use the `gh::gauges::DampedHarmonicRollon` gauge
+ * condition for this.
  *
  * The covariant form of the source function \f$H_a\f$ is written as:
  *

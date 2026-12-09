@@ -277,7 +277,7 @@ void verify_time_independent_einstein_solution(
           &get<gr::Tags::SpacetimeNormalVector<DataVector, 3>>(buffer)),
       d_spacetime_metric, d_pi, d_phi, spacetime_metric, pi, phi, gamma0,
       gamma1, gamma2, *gauge_condition, mesh, time, x, inverse_jacobian,
-      std::nullopt);
+      std::nullopt, {}, {});
 
   const auto normal_one_form =
       gr::spacetime_normal_one_form<DataVector, 3, Frame::Inertial>(

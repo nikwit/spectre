@@ -6,9 +6,12 @@
 #include "Evolution/Systems/GeneralizedHarmonic/TimeDerivative.hpp"
 
 #include <cstddef>
+#include <optional>
+#include <tuple>
 
 #include "DataStructures/DataVector.hpp"
 #include "DataStructures/Tensor/Tensor.hpp"
+#include "DataStructures/Variables.hpp"
 #include "Evolution/DiscontinuousGalerkin/TimeDerivativeDecisions.hpp"
 #include "Evolution/Systems/GeneralizedHarmonic/DuDtTempTags.hpp"
 #include "Evolution/Systems/GeneralizedHarmonic/GaugeSourceFunctions/Dispatch.hpp"
@@ -79,7 +82,14 @@ TimeDerivative<AllSolutionsForChristoffelAnalytic, Dim>::apply(
     const InverseJacobian<DataVector, Dim, Frame::ElementLogical,
                           Frame::Inertial>& inverse_jacobian,
     const std::optional<tnsr::I<DataVector, Dim, Frame::Inertial>>&
-        mesh_velocity) {
+        mesh_velocity,
+    const Variables<gauges::Tags::frozen_gauge_tags<Dim>>& frozen_gauge,
+    const std::optional<std::tuple<
+        tnsr::I<DataVector, Dim, Frame::Inertial>,
+        ::InverseJacobian<DataVector, Dim, Frame::Grid, Frame::Inertial>,
+        ::Jacobian<DataVector, Dim, Frame::Grid, Frame::Inertial>,
+        tnsr::I<DataVector, Dim, Frame::Inertial>>>&
+        grid_to_inertial_quantities) {
   const size_t number_of_points = get<0, 0>(*dt_spacetime_metric).size();
   // Need constraint damping on interfaces in DG schemes
   *temp_gamma1 = gamma1;
@@ -269,7 +279,8 @@ TimeDerivative<AllSolutionsForChristoffelAnalytic, Dim>::apply(
       gauge_function, spacetime_deriv_gauge_function, *lapse, *shift,
       *sqrt_det_spatial_metric, *inverse_spatial_metric, *da_spacetime_metric,
       *half_pi_two_normals, *half_phi_two_normals, spacetime_metric, phi, mesh,
-      time, inertial_coords, inverse_jacobian, gauge_condition);
+      time, inertial_coords, inverse_jacobian, gauge_condition, frozen_gauge,
+      grid_to_inertial_quantities);
   if (not using_harmonic_gauge) {
     // Compute source function last so that we don't need to recompute any of
     // the other temporary tags.

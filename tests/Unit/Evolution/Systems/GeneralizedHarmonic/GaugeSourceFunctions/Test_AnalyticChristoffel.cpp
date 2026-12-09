@@ -113,7 +113,7 @@ void test_gauge_wave(const Mesh<Dim>& mesh) {
   gh::gauges::dispatch<gh::Solutions::all_solutions<Dim>>(
       make_not_null(&gauge_h), make_not_null(&d4_gauge_h), {}, {}, {}, {}, {},
       {}, {}, {}, {}, mesh, time, inertial_coords, inverse_jacobian,
-      *gauge_condition);
+      *gauge_condition, {}, {});
 
   CHECK_ITERABLE_APPROX(
       gauge_h, (tnsr::a<DataVector, Dim, Frame::Inertial>(num_points, 0.0)));
@@ -151,7 +151,7 @@ void test_ks(const Mesh<3>& mesh) {
   gh::gauges::dispatch<gh::Solutions::all_solutions<3>>(
       make_not_null(&gauge_h), make_not_null(&d4_gauge_h), {}, {}, {}, {}, {},
       {}, {}, {}, {}, mesh, time, inertial_coords, inverse_jacobian,
-      *gauge_condition);
+      *gauge_condition, {}, {});
 
   const gh::Solutions::WrappedGr<gr::Solutions::KerrSchild> kerr_schild{
       1.2, {0.1, 0.2, 0.3}, {-0.1, -0.2, -0.4}};
@@ -269,7 +269,7 @@ void test_with_noise_unwrapping(const Mesh<Dim>& mesh) {
   gh::gauges::dispatch<gh::Solutions::all_solutions<Dim>>(
       make_not_null(&gauge_h_plain), make_not_null(&d4_gauge_h_plain), {}, {},
       {}, {}, {}, {}, {}, {}, {}, mesh, time, inertial_coords, inverse_jacobian,
-      plain_gauge);
+      plain_gauge, {}, {});
 
   // AnalyticChristoffel wrapping WithNoise (large amplitude to catch any
   // leakage)
@@ -283,7 +283,7 @@ void test_with_noise_unwrapping(const Mesh<Dim>& mesh) {
   gh::gauges::dispatch<gh::Solutions::all_solutions<Dim>>(
       make_not_null(&gauge_h_noisy), make_not_null(&d4_gauge_h_noisy), {}, {},
       {}, {}, {}, {}, {}, {}, {}, mesh, time, inertial_coords, inverse_jacobian,
-      noisy_gauge);
+      noisy_gauge, {}, {});
 
   // WithNoise is unwrapped: gauge results must be identical to the plain case
   CHECK_ITERABLE_APPROX(gauge_h_plain, gauge_h_noisy);

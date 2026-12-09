@@ -5,7 +5,10 @@
 
 #include "Evolution/Systems/GeneralizedHarmonic/GaugeSourceFunctions/SetPiAndPhiFromConstraints.hpp"
 
+#include <algorithm>
 #include <cstddef>
+#include <optional>
+#include <tuple>
 
 #include "DataStructures/DataBox/Prefixes.hpp"
 #include "DataStructures/DataVector.hpp"
@@ -13,7 +16,9 @@
 #include "DataStructures/Tensor/IndexType.hpp"
 #include "DataStructures/Tensor/Tensor.hpp"
 #include "DataStructures/Variables.hpp"
+#include "Evolution/Systems/GeneralizedHarmonic/GaugeSourceFunctions/DampedHarmonicRollon.hpp"
 #include "Evolution/Systems/GeneralizedHarmonic/GaugeSourceFunctions/Dispatch.hpp"
+#include "Evolution/Systems/GeneralizedHarmonic/GaugeSourceFunctions/FrozenGauge.hpp"
 #include "Evolution/Systems/GeneralizedHarmonic/GaugeSourceFunctions/Gauges.hpp"
 #include "NumericalAlgorithms/LinearOperators/PartialDerivatives.hpp"
 #include "PointwiseFunctions/GeneralRelativity/Christoffel.hpp"
@@ -32,12 +37,15 @@
 #include "PointwiseFunctions/GeneralRelativity/SpacetimeNormalVector.hpp"
 #include "PointwiseFunctions/GeneralRelativity/SpatialMetric.hpp"
 #include "PointwiseFunctions/GeneralRelativity/Tags.hpp"
+#include "Utilities/ErrorHandling/Error.hpp"
+#include "Utilities/Gsl.hpp"
 
 namespace gh::gauges {
 template <class AllSolutionsForChristoffelAnalytic, size_t Dim>
 void SetPiAndPhiFromConstraints<AllSolutionsForChristoffelAnalytic, Dim>::impl(
     const gsl::not_null<tnsr::aa<DataVector, Dim, Frame::Inertial>*> pi,
     const gsl::not_null<tnsr::iaa<DataVector, Dim, Frame::Inertial>*> phi,
+    const gsl::not_null<Variables<Tags::frozen_gauge_tags<Dim>>*> frozen_gauge,
     const double time, const Mesh<Dim>& mesh,
     const ElementMap<Dim, Frame::Grid>& logical_to_grid_map,
     const domain::CoordinateMapBase<Frame::Grid, Frame::Inertial, Dim>&
@@ -49,16 +57,31 @@ void SetPiAndPhiFromConstraints<AllSolutionsForChristoffelAnalytic, Dim>::impl(
     const tnsr::aa<DataVector, Dim, Frame::Inertial>& spacetime_metric,
     const gauges::GaugeCondition& gauge_condition,
     const bool set_pi_and_phi_from_constraints) {
+  const auto* const rollon_gauge =
+      dynamic_cast<const DampedHarmonicRollon*>(&gauge_condition);
+  // The frozen gauge is only used by the roll-on gauge condition. It is set
+  // to zero for all other gauge conditions so it can be projected to a
+  // different mesh.
+  frozen_gauge->initialize(mesh.number_of_grid_points(), 0.0);
   if (not set_pi_and_phi_from_constraints) {
+    if (rollon_gauge != nullptr) {
+      ERROR(
+          "The 'DampedHarmonicRollon' gauge condition freezes the gauge of the "
+          "initial data when Pi and Phi are set from the constraints, but "
+          "setting Pi and Phi from the constraints is disabled. This is the "
+          "case when the initial data provides Pi and Phi directly. Use the "
+          "'DampedHarmonic' gauge condition instead.");
+    }
     return;
   }
   const auto grid_coords = logical_to_grid_map(logical_coordinates);
   const auto inv_jac_logical_to_grid =
       logical_to_grid_map.inv_jacobian(logical_coordinates);
-  const auto [inertial_coords, inv_jac_grid_to_inertial, jac_grid_to_inertial,
-              mesh_velocity] =
+  const std::optional grid_to_inertial_quantities{
       grid_to_inertial_map.coords_frame_velocity_jacobians(grid_coords, time,
-                                                           functions_of_time);
+                                                           functions_of_time)};
+  const auto& [inertial_coords, inv_jac_grid_to_inertial, jac_grid_to_inertial,
+               mesh_velocity] = *grid_to_inertial_quantities;
 
   InverseJacobian<DataVector, Dim, Frame::ElementLogical, Frame::Inertial>
       inverse_jacobian{};
@@ -168,13 +191,97 @@ void SetPiAndPhiFromConstraints<AllSolutionsForChristoffelAnalytic, Dim>::impl(
   }
   get(half_pi_two_normals) *= 0.5;
 
-  // Note: we pass in pi to compute d4_gauge_h, but we don't use d4_gauge_h. We
-  // actually reset pi from gauge_h below.
-  dispatch<AllSolutionsForChristoffelAnalytic>(
-      make_not_null(&gauge_h), make_not_null(&d4_gauge_h), lapse, shift,
-      sqrt_det_spatial_metric, inverse_spatial_metric, d4_spacetime_metric,
-      half_pi_two_normals, half_phi_two_normals, spacetime_metric, *phi, mesh,
-      time, inertial_coords, inverse_jacobian, gauge_condition);
+  if (rollon_gauge != nullptr) {
+    // Freeze the gauge of the initial data on the grid, following SpEC:
+    //
+    // 1. Hold the lapse and the shift fixed in the grid frame. The lapse is a
+    //    scalar, so its time derivative at fixed inertial coordinates is just
+    //    the advection term. The shift that is held fixed is the shift of the
+    //    grid coordinates, \beta'^j = (\partial x'^j / \partial x^i)
+    //    (\beta^i + v^i), where v^i is the mesh velocity. Solving
+    //    \partial_t' \beta'^j = 0 for the time derivative of the inertial
+    //    shift at fixed inertial coordinates gives
+    //      \partial_t \beta^i = (\beta^k + v^k) \partial_k v^i - a^i
+    //                           - v^k \partial_k \beta^i,
+    //    where a^i is the acceleration of the grid points.
+    get(dt_lapse) = 0.0;
+    for (size_t i = 0; i < Dim; ++i) {
+      dt_shift.get(i) = 0.0;
+    }
+    if (not grid_to_inertial_map.is_identity()) {
+      // One-sided second-order finite difference in time for the
+      // acceleration of the grid points. We can't evaluate the functions of
+      // time before the initial time and must not evaluate them after they
+      // expire.
+      double time_step = 1.0e-3;
+      for (const auto& [name, function_of_time] : functions_of_time) {
+        time_step = std::min(
+            time_step, 0.25 * (function_of_time->time_bounds()[1] - time));
+      }
+      if (time_step <= 0.0) {
+        ERROR("Cannot compute the acceleration of the grid at time "
+              << time << " because a function of time expires at this time.");
+      }
+      const auto mesh_velocity_one_step =
+          std::get<3>(grid_to_inertial_map.coords_frame_velocity_jacobians(
+              grid_coords, time + time_step, functions_of_time));
+      const auto mesh_velocity_two_steps =
+          std::get<3>(grid_to_inertial_map.coords_frame_velocity_jacobians(
+              grid_coords, time + 2.0 * time_step, functions_of_time));
+      const auto d_mesh_velocity =
+          partial_derivative(mesh_velocity, mesh, inverse_jacobian);
+      for (size_t k = 0; k < Dim; ++k) {
+        get(dt_lapse) -= mesh_velocity.get(k) * d_lapse.get(k);
+      }
+      for (size_t i = 0; i < Dim; ++i) {
+        dt_shift.get(i) =
+            -(4.0 * mesh_velocity_one_step.get(i) - 3.0 * mesh_velocity.get(i) -
+              mesh_velocity_two_steps.get(i)) /
+            (2.0 * time_step);
+        for (size_t k = 0; k < Dim; ++k) {
+          dt_shift.get(i) += (shift.get(k) + mesh_velocity.get(k)) *
+                                 d_mesh_velocity.get(k, i) -
+                             mesh_velocity.get(k) * d_shift.get(k, i);
+        }
+      }
+    }
+    time_deriv_of_spatial_metric(make_not_null(&dt_spatial_metric), lapse,
+                                 shift, *phi, *pi);
+    gh::pi(pi, lapse, dt_lapse, shift, dt_shift, spatial_metric,
+           dt_spatial_metric, *phi);
+
+    // 2. The gauge constraint determines the gauge source function.
+    gh::spacetime_derivative_of_spacetime_metric(
+        make_not_null(&d4_spacetime_metric), lapse, shift, *pi, *phi);
+    tnsr::abb<DataVector, Dim, Frame::Inertial> spacetime_christoffel_first{};
+    gr::christoffel_first_kind(make_not_null(&spacetime_christoffel_first),
+                               d4_spacetime_metric);
+    tnsr::a<DataVector, Dim, Frame::Inertial> trace_spacetime_christoffel{};
+    trace_last_indices(make_not_null(&trace_spacetime_christoffel),
+                       spacetime_christoffel_first, inverse_spacetime_metric);
+
+    // 3. Restrict the frozen gauge to the vicinity of the objects. Pi is
+    //    recomputed from the weighted gauge source function below.
+    const auto weight = rollon_gauge->initial_gauge_weight(grid_coords);
+    for (size_t a = 0; a < Dim + 1; ++a) {
+      gauge_h.get(a) = -get(weight) * trace_spacetime_christoffel.get(a);
+    }
+
+    // 4. Store the quantities that are held fixed on the grid.
+    freeze_gauge(
+        make_not_null(&get<Tags::FrozenSpatialGaugeH<Dim>>(*frozen_gauge)),
+        make_not_null(&get<Tags::FrozenNormalGaugeH>(*frozen_gauge)), gauge_h,
+        lapse, shift, grid_to_inertial_quantities);
+  } else {
+    // Note: we pass in pi to compute d4_gauge_h, but we don't use d4_gauge_h.
+    // We actually reset pi from gauge_h below.
+    dispatch<AllSolutionsForChristoffelAnalytic>(
+        make_not_null(&gauge_h), make_not_null(&d4_gauge_h), lapse, shift,
+        sqrt_det_spatial_metric, inverse_spatial_metric, d4_spacetime_metric,
+        half_pi_two_normals, half_phi_two_normals, spacetime_metric, *phi, mesh,
+        time, inertial_coords, inverse_jacobian, gauge_condition, *frozen_gauge,
+        grid_to_inertial_quantities);
+  }
 
   // Compute lapse and shift time derivatives
   get(dt_lapse) =
